@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String         @map("password_hash")
+  role          String         @default("PARTNER") // ADMIN | PARTNER
+  phone         String?
+  companyName   String?        @map("company_name")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  properties    Property[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Property {
+  id                String       @id @default(cuid())
+  ownerId           String       @map("owner_id")
+  owner             User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  slug              String       @unique
+  name              String
+  category          String       // Villa | Hotel | Resort | Homestay | Glamping | Apartemen
+  city              String
+  address           String
+  description       String
+  priceFrom         Int          @default(500000) @map("price_from")
+  photos            String       // JSON string[]
+  facilities        String       // JSON string[]
+  bookingUrl        String?      @map("booking_url")
+  whatsappNumber    String?      @map("whatsapp_number")
+  webhookUrl        String?      @map("webhook_url")
+  otaCommissionType String       @default("PERCENTAGE") @map("ota_commission_type") // PERCENTAGE | FLAT
+  otaCommissionRate Float        @default(10) @map("ota_commission_rate")
+  status            String       @default("PENDING") // PENDING | APPROVED | REJECTED
+  featured          Boolean      @default(false)
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+  referrals         Referral[]
+  otaInvoices       OtaInvoice[]
+
+  @@index([ownerId])
+  @@index([status, city])
+  @@map("properties")
+}
+
+model Referral {
+  id                  String      @id @default(cuid())
+  code                String      @unique
+  propertyId          String      @map("property_id")
+  property            Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  guestName           String?     @map("guest_name")
+  guestPhone          String?     @map("guest_phone")
+  guestEmail          String?     @map("guest_email")
+  checkInDate         String?     @map("check_in_date")
+  nights              Int         @default(1)
+  channel             String      // WEBSITE_PMS | WHATSAPP
+  targetUrl           String      @map("target_url")
+  status              String      @default("CLICKED") // CLICKED | BOOKING_CONFIRMED | CANCELLED | PAID
+  bookingAmount       Int?        @map("booking_amount")
+  estimatedCommission Int         @default(0) @map("estimated_commission")
+  finalCommission     Int?        @map("final_commission")
+  webhookDelivered    Boolean     @default(false) @map("webhook_delivered")
+  webhookStatus       String?     @map("webhook_status")
+  notes               String?
+  otaInvoiceId        String?     @map("ota_invoice_id")
+  otaInvoice          OtaInvoice? @relation("InvoiceReferrals", fields: [otaInvoiceId], references: [id], onDelete: SetNull)
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
+
+  @@index([propertyId])
+  @@index([status])
+  @@index([otaInvoiceId])
+  @@map("referrals")
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId String?  @map("property_id")
+  referralId String?  @map("referral_id")
+  title      String
+  message    String
+  type       String   // REFERRAL_NEW | OTA_OBLIGATION | PROPERTY_APPROVED | PAYMENT_CONFIRMED
+  isRead     Boolean  @default(false) @map("is_read")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model OtaInvoice {
+  id              String     @id @default(cuid())
+  invoiceNumber   String     @unique @map("invoice_number")
+  propertyId      String     @map("property_id")
+  property        Property   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  referralId      String?    @map("referral_id")
+  referrals       Referral[] @relation("InvoiceReferrals")
+  amount          Int
+  status          String     @default("UNPAID") // UNPAID | VERIFYING | PAID
+  paymentMethod   String?    @map("payment_method")
+  paymentNote     String?    @map("payment_note")
+  paymentProofUrl String?    @map("payment_proof_url")
+  paidAt          DateTime?  @map("paid_at")
+  dueDate         DateTime   @map("due_date")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  @@index([propertyId, status])
+  @@map("ota_invoices")
+}
+
+model PlatformSetting {
+  id                 String   @id @default("default")
+  bankName           String   @default("BCA") @map("bank_name")
+  bankAccountNumber  String   @default("8810-2233-44") @map("bank_account_number")
+  bankAccountName    String   @default("PT J-Tara Digital Hospitality") @map("bank_account_name")
+  paymentInstruction String?  @map("payment_instruction")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
