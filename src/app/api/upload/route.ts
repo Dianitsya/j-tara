@@ -25,15 +25,23 @@ export async function POST(request: Request) {
       );
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 4 * 1024 * 1024) {
       return NextResponse.json(
-        { error: "Ukuran foto maksimal 5MB" },
+        { error: "Ukuran foto maksimal 4MB" },
         { status: 400 }
       );
     }
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
+
+    // On Vercel serverless, filesystem is read-only — store as Data URI directly in PostgreSQL
+    if (process.env.VERCEL === "1") {
+      const base64 = buffer.toString("base64");
+      const dataUrl = `data:${file.type};base64,${base64}`;
+      return NextResponse.json({ url: dataUrl });
+    }
+
     const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
     const filename = `prop-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
 

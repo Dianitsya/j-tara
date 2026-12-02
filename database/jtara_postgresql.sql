@@ -62,12 +62,14 @@ CREATE TABLE IF NOT EXISTS "referrals" (
     "webhook_delivered" BOOLEAN NOT NULL DEFAULT FALSE,
     "webhook_status" TEXT,
     "notes" TEXT,
+    "ota_invoice_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS "idx_referrals_property_id" ON "referrals"("property_id");
 CREATE INDEX IF NOT EXISTS "idx_referrals_status" ON "referrals"("status");
+CREATE INDEX IF NOT EXISTS "idx_referrals_ota_invoice_id" ON "referrals"("ota_invoice_id");
 
 CREATE TABLE IF NOT EXISTS "notifications" (
     "id" TEXT PRIMARY KEY,
@@ -87,11 +89,12 @@ CREATE TABLE IF NOT EXISTS "ota_invoices" (
     "id" TEXT PRIMARY KEY,
     "invoice_number" TEXT NOT NULL UNIQUE,  -- Contoh: 'INV-JTARA-202612-A1B2'
     "property_id" TEXT NOT NULL REFERENCES "properties"("id") ON DELETE CASCADE,
-    "referral_id" TEXT NOT NULL UNIQUE REFERENCES "referrals"("id") ON DELETE CASCADE,
+    "referral_id" TEXT,
     "amount" INTEGER NOT NULL,
     "status" TEXT NOT NULL DEFAULT 'UNPAID', -- 'UNPAID' | 'VERIFYING' | 'PAID'
     "payment_method" TEXT,
     "payment_note" TEXT,
+    "payment_proof_url" TEXT,
     "paid_at" TIMESTAMP(3),
     "due_date" TIMESTAMP(3) NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -99,3 +102,12 @@ CREATE TABLE IF NOT EXISTS "ota_invoices" (
 );
 
 CREATE INDEX IF NOT EXISTS "idx_ota_invoices_property_status" ON "ota_invoices"("property_id", "status");
+
+CREATE TABLE IF NOT EXISTS "platform_settings" (
+    "id" TEXT PRIMARY KEY DEFAULT 'default',
+    "bank_name" TEXT NOT NULL DEFAULT 'BCA',
+    "bank_account_number" TEXT NOT NULL DEFAULT '8810-2233-44',
+    "bank_account_name" TEXT NOT NULL DEFAULT 'PT J-Tara Digital Hospitality',
+    "payment_instruction" TEXT,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
