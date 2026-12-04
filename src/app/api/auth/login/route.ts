@@ -3,9 +3,8 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie } from "@/lib/auth";
 import {
-  findPmsAdminById,
-  findPmsAdminByIdentifier,
-  verifyLaravelBcryptPassword,
+  authenticatePmsAdmin,
+  verifyLinkedPmsAdminPassword,
 } from "@/lib/pms";
 
 export async function POST(request: Request) {
@@ -30,18 +29,21 @@ export async function POST(request: Request) {
     if (user) {
       let valid = await bcrypt.compare(plainPassword, user.passwordHash);
 
-      // Jika akun tertaut dengan PMS dan password diubah di PMS, sinkronkan dari public.admins
+      // Jika akun tertaut dengan PMS dan password diubah di PMS, sinkronkan dari PMS
       if (!valid && user.pmsAdminId) {
-        const pmsAdmin = await findPmsAdminById(user.pmsAdminId);
-        if (
-          pmsAdmin &&
-          (await verifyLaravelBcryptPassword(plainPassword, pmsAdmin.password))
-        ) {
+        const synced = await verifyLinkedPmsAdminPassword(
+          user.email,
+          user.pmsAdminId,
+          plainPassword
+        );
+        if (synced) {
           valid = true;
-          const syncedHash = pmsAdmin.password.replace(/^\$2y\$/, "$2a$");
           user = await prisma.user.update({
             where: { id: user.id },
-            data: { passwordHash: syncedHash, name: pmsAdmin.name },
+            data: {
+              passwordHash: synced.syncedPasswordHash,
+              name: synced.admin.name,
+            },
           });
         }
       }
@@ -53,32 +55,21 @@ export async function POST(request: Request) {
         );
       }
     } else {
-      // SSO Fallback: cek akun admin aktif di Property Management Software (public.admins)
-      const pmsAdmin = await findPmsAdminByIdentifier(identifier);
-      if (!pmsAdmin) {
+      // SSO Fallback: cek akun admin aktif di TerraPrime (via API atau public.admins)
+      const pmsAuth = await authenticatePmsAdmin(identifier, plainPassword);
+      if (!pmsAuth) {
         return NextResponse.json(
           { error: "Email atau password salah" },
           { status: 401 }
         );
       }
 
-      const validPms = await verifyLaravelBcryptPassword(
-        plainPassword,
-        pmsAdmin.password
-      );
-      if (!validPms) {
-        return NextResponse.json(
-          { error: "Email atau password salah" },
-          { status: 401 }
-        );
-      }
+      const { admin: pmsAdmin, syncedPasswordHash } = pmsAuth;
 
       // Cek apakah pmsAdminId sudah pernah ditautkan (misal email berubah di PMS)
       const linkedByPmsId = await prisma.user.findUnique({
         where: { pmsAdminId: pmsAdmin.id },
       });
-
-      const syncedHash = pmsAdmin.password.replace(/^\$2y\$/, "$2a$");
 
       if (linkedByPmsId) {
         user = await prisma.user.update({
@@ -86,17 +77,17 @@ export async function POST(request: Request) {
           data: {
             name: pmsAdmin.name,
             email: pmsAdmin.email,
-            passwordHash: syncedHash,
+            passwordHash: syncedPasswordHash,
           },
         });
       } else {
-        // Auto-provision akun Partner J-Tara yang tertaut ke public.admins
+        // Auto-provision akun Partner J-Tara yang tertaut ke admin PMS
         user = await prisma.user.create({
           data: {
             pmsAdminId: pmsAdmin.id,
             name: pmsAdmin.name,
             email: pmsAdmin.email,
-            passwordHash: syncedHash,
+            passwordHash: syncedPasswordHash,
             role: "PARTNER",
           },
         });
