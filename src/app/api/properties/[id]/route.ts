@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { parseJsonArray } from "@/lib/utils";
+import { extractCoordsFromMapUrl, parseJsonArray, parseNearbyPlaces } from "@/lib/utils";
 
 export async function GET(
   _request: Request,
@@ -32,6 +32,7 @@ export async function GET(
         ...property,
         photos: parseJsonArray(property.photos),
         facilities: parseJsonArray(property.facilities),
+        nearbyPlaces: parseNearbyPlaces(property.nearbyPlaces),
       },
     });
   } catch (error) {
@@ -70,6 +71,43 @@ export async function PATCH(
     if (body.category !== undefined) data.category = String(body.category);
     if (body.city !== undefined) data.city = String(body.city).trim();
     if (body.address !== undefined) data.address = String(body.address).trim();
+    if (body.mapUrl !== undefined) {
+      data.mapUrl = body.mapUrl ? String(body.mapUrl).trim() : null;
+    }
+    if (body.latitude !== undefined) {
+      data.latitude =
+        body.latitude !== null && body.latitude !== "" && Number.isFinite(Number(body.latitude))
+          ? Number(body.latitude)
+          : null;
+    }
+    if (body.longitude !== undefined) {
+      data.longitude =
+        body.longitude !== null && body.longitude !== "" && Number.isFinite(Number(body.longitude))
+          ? Number(body.longitude)
+          : null;
+    }
+    if (
+      (data.latitude === undefined || data.latitude === null) &&
+      (data.longitude === undefined || data.longitude === null) &&
+      data.mapUrl
+    ) {
+      const extracted = extractCoordsFromMapUrl(data.mapUrl);
+      if (extracted) {
+        data.latitude = extracted.lat;
+        data.longitude = extracted.lng;
+      }
+    }
+    if (Array.isArray(body.nearbyPlaces)) {
+      data.nearbyPlaces = JSON.stringify(
+        body.nearbyPlaces
+          .filter((item: { name?: unknown }) => item && typeof item.name === "string" && item.name.trim())
+          .map((item: { name: string; category?: string; distance?: string }) => ({
+            name: String(item.name).trim(),
+            category: String(item.category || "Wisata").trim(),
+            distance: String(item.distance || "").trim(),
+          }))
+      );
+    }
     if (body.description !== undefined) data.description = String(body.description).trim();
     if (body.priceFrom !== undefined) data.priceFrom = Math.max(50000, Number(body.priceFrom) || 500000);
     if (Array.isArray(body.photos)) data.photos = JSON.stringify(body.photos.filter(Boolean));
@@ -77,6 +115,23 @@ export async function PATCH(
     if (body.bookingUrl !== undefined) data.bookingUrl = body.bookingUrl ? String(body.bookingUrl).trim() : null;
     if (body.whatsappNumber !== undefined) data.whatsappNumber = body.whatsappNumber ? String(body.whatsappNumber).trim() : null;
     if (body.webhookUrl !== undefined) data.webhookUrl = body.webhookUrl ? String(body.webhookUrl).trim() : null;
+
+    // Owner-allowed status transitions: Takedown & Tayangkan Kembali
+    const partnerTakedown =
+      isOwner && !isAdmin && body.status === "TAKEDOWN" && existing.status === "APPROVED";
+    const partnerReactivate =
+      isOwner && !isAdmin && body.status === "APPROVED" && existing.status === "TAKEDOWN";
+
+    if (partnerTakedown) {
+      data.status = "TAKEDOWN";
+    } else if (partnerReactivate) {
+      data.status = "APPROVED";
+    } else if (!isAdmin && body.status !== undefined && body.status !== existing.status) {
+      return NextResponse.json(
+        { error: "Perubahan status ini hanya dapat dilakukan oleh Admin" },
+        { status: 403 }
+      );
+    }
 
     // Admin-only fields
     if (isAdmin) {
@@ -91,6 +146,30 @@ export async function PATCH(
       data,
     });
 
+    // Notify admins when partner takes down or reactivates a property
+    if (partnerTakedown || partnerReactivate) {
+      const admins = await prisma.user.findMany({ where: { role: "ADMIN" } });
+      if (admins.length > 0) {
+        const reasonNote =
+          typeof body.takedownReason === "string" && body.takedownReason.trim()
+            ? ` Alasan: ${body.takedownReason.trim()}.`
+            : "";
+        await prisma.notification.createMany({
+          data: admins.map((admin) => ({
+            userId: admin.id,
+            propertyId: existing.id,
+            title: partnerTakedown
+              ? `Iklan Di-takedown Partner: ${existing.name}`
+              : `Iklan Ditayangkan Kembali: ${existing.name}`,
+            message: partnerTakedown
+              ? `${user.companyName || user.name} menonaktifkan (takedown) iklan "${existing.name}" dari katalog publik.${reasonNote}`
+              : `${user.companyName || user.name} menayangkan kembali iklan "${existing.name}" di katalog publik J-Tara.`,
+            type: "PROPERTY_APPROVED",
+          })),
+        });
+      }
+    }
+
     // Notify partner if admin changed status
     if (isAdmin && body.status && body.status !== existing.status) {
       await prisma.notification.create({
@@ -100,11 +179,15 @@ export async function PATCH(
           title:
             body.status === "APPROVED"
               ? `Iklan Properti Disetujui: ${existing.name}`
-              : `Status Iklan Diperbarui: ${existing.name}`,
+              : body.status === "TAKEDOWN"
+                ? `Iklan Properti Di-takedown Admin: ${existing.name}`
+                : `Status Iklan Diperbarui: ${existing.name}`,
           message:
             body.status === "APPROVED"
               ? `Selamat! Properti "${existing.name}" kini tayang di katalog publik J-Tara dan siap menerima tamu referral.`
-              : `Status iklan "${existing.name}" diubah menjadi ${body.status}.`,
+              : body.status === "TAKEDOWN"
+                ? `Iklan properti "${existing.name}" dinonaktifkan sementara oleh Admin dari katalog publik J-Tara.`
+                : `Status iklan "${existing.name}" diubah menjadi ${body.status}.`,
           type: "PROPERTY_APPROVED",
         },
       });
@@ -115,6 +198,7 @@ export async function PATCH(
         ...updated,
         photos: parseJsonArray(updated.photos),
         facilities: parseJsonArray(updated.facilities),
+        nearbyPlaces: parseNearbyPlaces(updated.nearbyPlaces),
       },
     });
   } catch (error) {
@@ -134,13 +218,30 @@ export async function DELETE(
     }
 
     const { id } = await context.params;
-    const existing = await prisma.property.findUnique({ where: { id } });
+    const existing = await prisma.property.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: { referrals: true, otaInvoices: true },
+        },
+      },
+    });
     if (!existing) {
       return NextResponse.json({ error: "Properti tidak ditemukan" }, { status: 404 });
     }
 
     if (existing.ownerId !== user.id && user.role !== "ADMIN") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    if (existing._count.referrals > 0 || existing._count.otaInvoices > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Properti ini sudah memiliki riwayat referral/tagihan OTA sehingga tidak dapat dihapus permanen. Gunakan fitur Takedown Iklan agar riwayat transaksi tetap aman.",
+        },
+        { status: 409 }
+      );
     }
 
     await prisma.property.delete({ where: { id } });

@@ -4,21 +4,37 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  BedDouble,
   BellRing,
+  Building,
   Building2,
   Check,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
   Home,
+  LayoutGrid,
   MapPin,
   Search,
   SlidersHorizontal,
   Tag,
+  Tent,
+  TreePalm,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import ReferralModal, { PropertySummary } from "@/components/ReferralModal";
 import { FACILITY_OPTIONS, formatIDR, PROPERTY_CATEGORIES } from "@/lib/utils";
+
+const PROPERTY_TAB_ICONS: Record<string, LucideIcon> = {
+  Semua: LayoutGrid,
+  Villa: Home,
+  Hotel: Building2,
+  Resort: TreePalm,
+  Homestay: BedDouble,
+  Glamping: Tent,
+  Apartemen: Building,
+};
 
 interface PropertyItem extends PropertySummary {
   slug: string;
@@ -129,12 +145,36 @@ export default function HomePage() {
             id="cari-tempat"
             className="mt-9 sm:mt-11 bg-white text-slate-900 rounded-[28px] shadow-2xl border border-white/60 p-4 sm:p-6 max-w-4xl"
           >
-            {/* Card Header — Focused on Property */}
-            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-[#EDF4FC] text-[#1D63B8] text-sm font-bold">
-                <Home className="w-4 h-4" />
-                Cari Penginapan
-              </div>
+            {/* Property Type Nav Tabs */}
+            <div
+              role="tablist"
+              aria-label="Pilih Tipe Properti"
+              className="flex items-center gap-1 sm:gap-2 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-slate-200/80 -mx-4 px-4 sm:-mx-6 sm:px-6"
+            >
+              {["Semua", ...PROPERTY_CATEGORIES].map((tab) => {
+                const Icon = PROPERTY_TAB_ICONS[tab] || Home;
+                const isActive = category === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setCategory(tab)}
+                    className={`relative inline-flex items-center gap-2 px-3 sm:px-3.5 pt-1 pb-3.5 text-sm whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                      isActive
+                        ? "text-[#1D63B8] font-bold"
+                        : "text-slate-500 font-semibold hover:text-slate-800"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{tab}</span>
+                    {isActive && (
+                      <span className="absolute bottom-0 inset-x-0 h-[2.5px] rounded-full bg-[#1D63B8]" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Search Inputs */}
@@ -142,7 +182,7 @@ export default function HomePage() {
               onSubmit={scrollToCatalog}
               className="mt-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
             >
-              <div className="md:col-span-4">
+              <div className="md:col-span-6">
                 <label className="block text-xs font-semibold text-slate-500 mb-1.5">
                   Destinasi
                 </label>
@@ -152,31 +192,17 @@ export default function HomePage() {
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Ubud, Lembang, Yogyakarta, nama villa..."
+                    placeholder={
+                      category === "Semua"
+                        ? "Ubud, Lembang, Yogyakarta, nama properti..."
+                        : `Cari destinasi atau nama ${category.toLowerCase()}...`
+                    }
                     className="w-full text-sm text-slate-900 bg-transparent placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="md:col-span-3">
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                  Tipe Properti
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 focus:outline-none focus:border-[#1D63B8] focus:bg-white"
-                >
-                  <option value="Semua">Semua Tipe</option>
-                  {PROPERTY_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-3 relative">
+              <div className="md:col-span-4 relative">
                 <label className="block text-xs font-semibold text-slate-500 mb-1.5">
                   Fasilitas
                 </label>

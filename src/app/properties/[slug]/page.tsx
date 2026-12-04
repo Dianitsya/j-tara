@@ -5,22 +5,64 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  Briefcase,
   Building2,
   CheckCircle2,
+  Coffee,
+  Compass,
+  Dumbbell,
   ExternalLink,
+  Fuel,
   Globe,
+  HeartPulse,
+  Landmark,
   MapPin,
   MessageCircle,
+  Navigation,
   ShieldCheck,
+  Shirt,
+  ShoppingBag,
+  Store,
   Tag,
+  TrainFront,
+  TreePalm,
+  UtensilsCrossed,
+  type LucideIcon,
 } from "lucide-react";
 import ReferralModal, { PropertySummary } from "@/components/ReferralModal";
-import { formatIDR } from "@/lib/utils";
+import {
+  buildGoogleMapsEmbedUrl,
+  buildGoogleMapsOpenUrl,
+  formatIDR,
+  NearbyPlace,
+} from "@/lib/utils";
+
+const NEARBY_CATEGORY_ICONS: Record<string, LucideIcon> = {
+  Wisata: Compass,
+  Kuliner: UtensilsCrossed,
+  "Kafe & Nongkrong": Coffee,
+  Transportasi: TrainFront,
+  Belanja: ShoppingBag,
+  "Minimarket & ATM": Store,
+  "Pantai / Alam": TreePalm,
+  "Tempat Ibadah": Landmark,
+  Laundry: Shirt,
+  "Kesehatan / Apotek": HeartPulse,
+  SPBU: Fuel,
+  "Kampus / Bisnis": Briefcase,
+  "Olahraga & Hiburan": Dumbbell,
+  Lainnya: MapPin,
+};
 
 interface PropertyDetail extends PropertySummary {
   slug: string;
   category: string;
+  status?: string;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  mapUrl?: string | null;
+  nearbyPlaces?: NearbyPlace[];
   description: string;
   photos: string[];
   facilities: string[];
@@ -89,6 +131,14 @@ export default function PropertyDetailPage() {
         <ArrowLeft className="w-4 h-4" />
         Kembali ke Katalog J-Tara
       </Link>
+
+      {property.status && property.status !== "APPROVED" && (
+        <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-medium">
+          {property.status === "TAKEDOWN"
+            ? "Iklan properti ini sedang dinonaktifkan (Takedown) oleh pengelola dan tidak menerima pemesanan baru untuk sementara."
+            : `Iklan properti ini sedang berstatus ${property.status} dan belum aktif di katalog publik.`}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left: Photos & Info */}
@@ -163,6 +213,102 @@ export default function PropertyDetailPage() {
               </div>
             </div>
           </div>
+
+          {/* Location Map & Nearby Places Card */}
+          {(() => {
+            const mapEmbedUrl = buildGoogleMapsEmbedUrl({
+              latitude: property.latitude,
+              longitude: property.longitude,
+              mapUrl: property.mapUrl,
+              name: property.name,
+              address: property.address,
+              city: property.city,
+            });
+            const mapOpenUrl = buildGoogleMapsOpenUrl({
+              latitude: property.latitude,
+              longitude: property.longitude,
+              mapUrl: property.mapUrl,
+              name: property.name,
+              address: property.address,
+              city: property.city,
+            });
+            const nearby = property.nearbyPlaces || [];
+
+            return (
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                      <MapPin className="w-4 h-4 text-[#1D63B8]" />
+                      Lokasi &amp; Peta
+                    </h2>
+                    <p className="text-sm text-slate-600 mt-1">
+                      {property.address}, {property.city}
+                    </p>
+                  </div>
+                  <a
+                    href={mapOpenUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EDF4FC] hover:bg-[#dceafb] text-[#1D63B8] text-xs font-bold transition-colors shrink-0"
+                  >
+                    <Navigation className="w-3.5 h-3.5" />
+                    Buka di Google Maps
+                  </a>
+                </div>
+
+                {mapEmbedUrl && (
+                  <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                    <iframe
+                      title={`Peta lokasi ${property.name}`}
+                      src={mapEmbedUrl}
+                      className="w-full h-64 sm:h-72 border-0"
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  </div>
+                )}
+
+                {nearby.length > 0 && (
+                  <div className="border-t border-slate-100 pt-5">
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                      Dekat Dengan
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {nearby.map((place, idx) => {
+                        const Icon = NEARBY_CATEGORY_ICONS[place.category] || MapPin;
+                        return (
+                          <div
+                            key={`${place.name}-${idx}`}
+                            className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-lg bg-[#EDF4FC] text-[#1D63B8] flex items-center justify-center shrink-0">
+                                <Icon className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-800 truncate">
+                                  {place.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {place.category}
+                                </p>
+                              </div>
+                            </div>
+                            {place.distance && (
+                              <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#1D63B8] whitespace-nowrap shrink-0">
+                                {place.distance}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Right: Sticky Referral CTA Card */}
@@ -222,10 +368,19 @@ export default function PropertyDetailPage() {
 
             <button
               onClick={() => setShowModal(true)}
-              className="w-full py-3.5 px-4 rounded-xl bg-[#1D63B8] hover:bg-[#16509A] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              disabled={Boolean(property.status && property.status !== "APPROVED")}
+              className={`w-full py-3.5 px-4 rounded-xl font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-colors ${
+                property.status && property.status !== "APPROVED"
+                  ? "bg-slate-200 text-slate-500 cursor-not-allowed shadow-none"
+                  : "bg-[#1D63B8] hover:bg-[#16509A] text-white cursor-pointer"
+              }`}
             >
-              Pesan / Hubungi Properti
-              <ExternalLink className="w-4 h-4" />
+              {property.status && property.status !== "APPROVED"
+                ? "Iklan Sedang Tidak Aktif"
+                : "Pesan / Hubungi Properti"}
+              {(!property.status || property.status === "APPROVED") && (
+                <ExternalLink className="w-4 h-4" />
+              )}
             </button>
 
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">

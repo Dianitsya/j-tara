@@ -72,6 +72,7 @@ export async function getCurrentUser() {
     where: { id: payload.userId },
     select: {
       id: true,
+      pmsAdminId: true,
       name: true,
       email: true,
       role: true,

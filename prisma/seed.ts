@@ -62,6 +62,14 @@ async function main() {
       category: "Villa",
       city: "Ubud, Bali",
       address: "Jl. Raya Sanggingan No. 88, Ubud, Gianyar, Bali",
+      latitude: -8.4979,
+      longitude: 115.2528,
+      nearbyPlaces: JSON.stringify([
+        { name: "Campuhan Ridge Walk", category: "Wisata", distance: "5 menit" },
+        { name: "Ubud Palace & Art Market", category: "Belanja", distance: "8 menit" },
+        { name: "Museum Blanco Renaissance", category: "Wisata", distance: "4 menit" },
+        { name: "Kawasan Kuliner Sanggingan", category: "Kuliner", distance: "3 menit" },
+      ]),
       description:
         "Villa tropis privat dengan infinity pool menghadap lembah hijau Ubud. Dirancang untuk ketenangan maksimal dengan arsitektur kayu jati modern, dapur lengkap, dan layanan sarapan terapung.",
       priceFrom: 2450000,
@@ -98,6 +106,14 @@ async function main() {
       category: "Glamping",
       city: "Lembang, Bandung",
       address: "Jl. Maribaya Timur KM 6, Lembang, Bandung Barat",
+      latitude: -6.8266,
+      longitude: 107.6562,
+      nearbyPlaces: JSON.stringify([
+        { name: "The Lodge Maribaya", category: "Wisata", distance: "7 menit" },
+        { name: "Air Terjun Maribaya", category: "Pantai / Alam", distance: "10 menit" },
+        { name: "Floating Market Lembang", category: "Kuliner", distance: "15 menit" },
+        { name: "Orchid Forest Cikole", category: "Pantai / Alam", distance: "20 menit" },
+      ]),
       description:
         "Kabin kaca eksklusif di tengah hutan pinus sejuk Lembang. Dilengkapi dek api unggun, BBQ area pribadi, dan pemandangan sunrise pegunungan yang memukau.",
       priceFrom: 1150000,
@@ -130,6 +146,14 @@ async function main() {
       category: "Hotel",
       city: "Yogyakarta",
       address: "Jl. Prawirotaman II No. 21, Mergangsan, Yogyakarta",
+      latitude: -7.8195,
+      longitude: 110.3717,
+      nearbyPlaces: JSON.stringify([
+        { name: "Kawasan Kuliner Prawirotaman", category: "Kuliner", distance: "2 menit jalan kaki" },
+        { name: "Keraton Yogyakarta", category: "Wisata", distance: "8 menit" },
+        { name: "Jalan Malioboro", category: "Belanja", distance: "10 menit" },
+        { name: "Stasiun Tugu Yogyakarta", category: "Transportasi", distance: "15 menit" },
+      ]),
       description:
         "Hotel butik bernuansa Jawa kontemporer di jantung kawasan kuliner Prawirotaman. Dekat Malioboro dengan kolam renang courtyard, ruang meeting, dan kafe artisan.",
       priceFrom: 780000,
@@ -163,6 +187,14 @@ async function main() {
       category: "Resort",
       city: "Uluwatu, Bali",
       address: "Jl. Labuansait No. 102, Pecatu, Badung, Bali",
+      latitude: -8.8149,
+      longitude: 115.0884,
+      nearbyPlaces: JSON.stringify([
+        { name: "Pantai Padang Padang", category: "Pantai / Alam", distance: "5 menit" },
+        { name: "Pura Luhur Uluwatu", category: "Wisata", distance: "10 menit" },
+        { name: "Single Fin Beach Club", category: "Kuliner", distance: "7 menit" },
+        { name: "Bandara Ngurah Rai", category: "Transportasi", distance: "45 menit" },
+      ]),
       description:
         "Resort tepi tebing dengan panorama Samudra Hindia 180 derajat. Nikmati akses pantai privat, spa kelas dunia, dan sunset deck eksklusif.",
       priceFrom: 3600000,
@@ -197,6 +229,14 @@ async function main() {
       category: "Apartemen",
       city: "Jakarta Selatan",
       address: "Jl. Senopati Raya No. 45, Kebayoran Baru, Jakarta Selatan",
+      latitude: -6.2314,
+      longitude: 106.8096,
+      nearbyPlaces: JSON.stringify([
+        { name: "Kawasan Bisnis SCBD", category: "Kampus / Bisnis", distance: "5 menit" },
+        { name: "Stasiun MRT Senayan", category: "Transportasi", distance: "7 menit" },
+        { name: "ASHTA District 8", category: "Belanja", distance: "4 menit" },
+        { name: "Kuliner Senopati & Gunawarman", category: "Kuliner", distance: "3 menit jalan kaki" },
+      ]),
       description:
         "Apartemen loft modern dengan pemandangan skyline SCBD. Ideal untuk pebisnis maupun staycation akhir pekan, lengkap dengan dapur modern dan gym.",
       priceFrom: 1350000,

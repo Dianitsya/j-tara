@@ -9,6 +9,7 @@ datasource db {
 
 model User {
   id            String         @id @default(cuid())
+  pmsAdminId    Int?           @unique @map("pms_admin_id")
   name          String
   email         String         @unique
   passwordHash  String         @map("password_hash")
@@ -24,6 +25,7 @@ model User {
 
 model Property {
   id                String       @id @default(cuid())
+  pmsPropertyId     Int?         @unique @map("pms_property_id")
   ownerId           String       @map("owner_id")
   owner             User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   slug              String       @unique
@@ -31,6 +33,10 @@ model Property {
   category          String       // Villa | Hotel | Resort | Homestay | Glamping | Apartemen
   city              String
   address           String
+  latitude          Float?
+  longitude         Float?
+  mapUrl            String?      @map("map_url")
+  nearbyPlaces      String       @default("[]") @map("nearby_places") // JSON { name, category, distance }[]
   description       String
   priceFrom         Int          @default(500000) @map("price_from")
   photos            String       // JSON string[]

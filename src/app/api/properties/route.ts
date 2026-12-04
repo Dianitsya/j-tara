@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { parseJsonArray, slugify } from "@/lib/utils";
+import { extractCoordsFromMapUrl, parseJsonArray, parseNearbyPlaces, slugify } from "@/lib/utils";
 
 export async function GET(request: Request) {
   try {
@@ -55,6 +55,7 @@ export async function GET(request: Request) {
       ...p,
       photos: parseJsonArray(p.photos),
       facilities: parseJsonArray(p.facilities),
+      nearbyPlaces: parseNearbyPlaces(p.nearbyPlaces),
     }));
 
     if (search) {
@@ -65,7 +66,8 @@ export async function GET(request: Request) {
           p.city.toLowerCase().includes(q) ||
           p.address.toLowerCase().includes(q) ||
           p.description.toLowerCase().includes(q) ||
-          p.facilities.some((f) => f.toLowerCase().includes(q))
+          p.facilities.some((f) => f.toLowerCase().includes(q)) ||
+          p.nearbyPlaces.some((n) => n.name.toLowerCase().includes(q))
       );
     }
 
@@ -108,10 +110,15 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const {
+      pmsPropertyId,
       name,
       category,
       city,
       address,
+      latitude,
+      longitude,
+      mapUrl,
+      nearbyPlaces,
       description,
       priceFrom,
       photos,
@@ -120,6 +127,28 @@ export async function POST(request: Request) {
       whatsappNumber,
       webhookUrl,
     } = body;
+
+    let parsedPmsPropertyId: number | null = null;
+    if (pmsPropertyId !== undefined && pmsPropertyId !== null && pmsPropertyId !== "") {
+      parsedPmsPropertyId = Number(pmsPropertyId);
+      if (!Number.isInteger(parsedPmsPropertyId) || parsedPmsPropertyId <= 0) {
+        return NextResponse.json(
+          { error: "pmsPropertyId tidak valid" },
+          { status: 400 }
+        );
+      }
+
+      const alreadyListed = await prisma.property.findUnique({
+        where: { pmsPropertyId: parsedPmsPropertyId },
+        select: { id: true },
+      });
+      if (alreadyListed) {
+        return NextResponse.json(
+          { error: "Properti PMS ini sudah pernah diiklankan di J-Tara" },
+          { status: 409 }
+        );
+      }
+    }
 
     if (!name || !city || !address) {
       return NextResponse.json(
@@ -142,15 +171,47 @@ export async function POST(request: Request) {
         ];
 
     const facilityList = Array.isArray(facilities) ? facilities.filter(Boolean) : [];
+    const nearbyList = Array.isArray(nearbyPlaces)
+      ? nearbyPlaces
+          .filter((item) => item && typeof item.name === "string" && item.name.trim())
+          .map((item) => ({
+            name: String(item.name).trim(),
+            category: String(item.category || "Wisata").trim(),
+            distance: String(item.distance || "").trim(),
+          }))
+      : [];
+
+    const trimmedMapUrl = mapUrl ? String(mapUrl).trim() : null;
+    let parsedLat =
+      latitude !== undefined && latitude !== null && latitude !== "" && Number.isFinite(Number(latitude))
+        ? Number(latitude)
+        : null;
+    let parsedLng =
+      longitude !== undefined && longitude !== null && longitude !== "" && Number.isFinite(Number(longitude))
+        ? Number(longitude)
+        : null;
+
+    if ((parsedLat === null || parsedLng === null) && trimmedMapUrl) {
+      const extracted = extractCoordsFromMapUrl(trimmedMapUrl);
+      if (extracted) {
+        parsedLat = extracted.lat;
+        parsedLng = extracted.lng;
+      }
+    }
 
     const property = await prisma.property.create({
       data: {
         ownerId: user.id,
+        pmsPropertyId: parsedPmsPropertyId,
         slug: slugify(String(name)),
         name: String(name).trim(),
         category: String(category || "Villa"),
         city: String(city).trim(),
         address: String(address).trim(),
+        latitude: parsedLat,
+        longitude: parsedLng,
+        mapUrl: trimmedMapUrl,
+        nearbyPlaces: JSON.stringify(nearbyList),
         description: String(description || "Properti pilihan terverifikasi di J-Tara.").trim(),
         priceFrom: Math.max(50000, Number(priceFrom) || 500000),
         photos: JSON.stringify(photoList),
@@ -184,6 +245,7 @@ export async function POST(request: Request) {
           ...property,
           photos: photoList,
           facilities: facilityList,
+          nearbyPlaces: nearbyList,
         },
       },
       { status: 201 }

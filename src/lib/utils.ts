@@ -129,3 +129,145 @@ export const PROPERTY_CATEGORIES = [
   "Glamping",
   "Apartemen",
 ];
+
+export interface NearbyPlace {
+  name: string;
+  category: string;
+  distance: string;
+}
+
+export const NEARBY_CATEGORIES = [
+  "Wisata",
+  "Kuliner",
+  "Kafe & Nongkrong",
+  "Transportasi",
+  "Belanja",
+  "Minimarket & ATM",
+  "Pantai / Alam",
+  "Tempat Ibadah",
+  "Laundry",
+  "Kesehatan / Apotek",
+  "SPBU",
+  "Kampus / Bisnis",
+  "Olahraga & Hiburan",
+  "Lainnya",
+];
+
+export function parseNearbyPlaces(raw: string | null | undefined): NearbyPlace[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item === "object" &&
+          typeof item.name === "string" &&
+          item.name.trim().length > 0
+      )
+      .map((item) => ({
+        name: String(item.name).trim(),
+        category: typeof item.category === "string" && item.category.trim() ? item.category.trim() : "Wisata",
+        distance: typeof item.distance === "string" ? item.distance.trim() : "",
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function extractCoordsFromMapUrl(input: string): { lat: number; lng: number } | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  const patterns = [
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/,
+  ];
+
+  for (const regex of patterns) {
+    const match = trimmed.match(regex);
+    if (match) {
+      const lat = Number(match[1]);
+      const lng = Number(match[2]);
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180
+      ) {
+        return { lat, lng };
+      }
+    }
+  }
+  return null;
+}
+
+export function buildGoogleMapsEmbedUrl(params: {
+  latitude?: number | null;
+  longitude?: number | null;
+  mapUrl?: string | null;
+  name?: string;
+  address?: string;
+  city?: string;
+}): string | null {
+  if (
+    typeof params.latitude === "number" &&
+    typeof params.longitude === "number" &&
+    Number.isFinite(params.latitude) &&
+    Number.isFinite(params.longitude)
+  ) {
+    return `https://maps.google.com/maps?q=${params.latitude},${params.longitude}&z=15&output=embed`;
+  }
+
+  if (params.mapUrl) {
+    const coords = extractCoordsFromMapUrl(params.mapUrl);
+    if (coords) {
+      return `https://maps.google.com/maps?q=${coords.lat},${coords.lng}&z=15&output=embed`;
+    }
+  }
+
+  const query = [params.name, params.address, params.city]
+    .map((s) => s?.trim())
+    .filter(Boolean)
+    .join(", ");
+
+  if (query) {
+    return `https://maps.google.com/maps?q=${encodeURIComponent(query)}&z=15&output=embed`;
+  }
+
+  return null;
+}
+
+export function buildGoogleMapsOpenUrl(params: {
+  latitude?: number | null;
+  longitude?: number | null;
+  mapUrl?: string | null;
+  name?: string;
+  address?: string;
+  city?: string;
+}): string {
+  if (params.mapUrl && /^https?:\/\//i.test(params.mapUrl.trim())) {
+    return params.mapUrl.trim();
+  }
+
+  if (
+    typeof params.latitude === "number" &&
+    typeof params.longitude === "number" &&
+    Number.isFinite(params.latitude) &&
+    Number.isFinite(params.longitude)
+  ) {
+    return `https://www.google.com/maps/search/?api=1&query=${params.latitude},${params.longitude}`;
+  }
+
+  const query = [params.name, params.address, params.city]
+    .map((s) => s?.trim())
+    .filter(Boolean)
+    .join(", ");
+
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query || "Indonesia")}`;
+}

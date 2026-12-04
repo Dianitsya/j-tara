@@ -1,14 +1,18 @@
 -- ============================================================================
 -- J-TARA TRAVEL — PostgreSQL Database Schema (Property Ads & OTA Referral)
+-- Terintegrasi dalam 1 database dengan Property Management Software (schema: jtara)
 -- Kompatibel dengan PostgreSQL 14 - 17 (DBeaver / psql)
 -- ============================================================================
--- 1. Buat database terlebih dahulu (jalankan sekali di koneksi postgres):
---    CREATE DATABASE jtara_db;
--- 2. Setelah masuk ke database jtara_db, jalankan script di bawah ini.
+-- Jalankan langsung di database PMS (misal: postgres / terrasys_pms).
+-- Schema `public` milik PMS tidak akan tersentuh.
 -- ============================================================================
 
-CREATE TABLE IF NOT EXISTS "users" (
+CREATE SCHEMA IF NOT EXISTS "jtara";
+SET search_path TO "jtara";
+
+CREATE TABLE IF NOT EXISTS "jtara"."users" (
     "id" TEXT PRIMARY KEY,
+    "pms_admin_id" INTEGER UNIQUE,          -- Opsional: relasi ke public.admins(id) untuk akun SSO PMS
     "name" TEXT NOT NULL,
     "email" TEXT NOT NULL UNIQUE,
     "password_hash" TEXT NOT NULL,
@@ -18,9 +22,10 @@ CREATE TABLE IF NOT EXISTS "users" (
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS "properties" (
+CREATE TABLE IF NOT EXISTS "jtara"."properties" (
     "id" TEXT PRIMARY KEY,
-    "owner_id" TEXT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+    "pms_property_id" INTEGER UNIQUE,       -- Opsional: relasi ke public.properties(id) untuk properti dari PMS
+    "owner_id" TEXT NOT NULL REFERENCES "jtara"."users"("id") ON DELETE CASCADE,
     "slug" TEXT NOT NULL UNIQUE,
     "name" TEXT NOT NULL,
     "category" TEXT NOT NULL,               -- 'Villa' | 'Hotel' | 'Resort' | 'Homestay' | 'Glamping' | 'Apartemen'

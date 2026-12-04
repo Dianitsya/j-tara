@@ -430,6 +430,8 @@ export default function AdminDashboardPage() {
                             ? "bg-emerald-100 text-emerald-800"
                             : p.status === "PENDING"
                             ? "bg-amber-100 text-amber-800"
+                            : p.status === "TAKEDOWN"
+                            ? "bg-slate-200 text-slate-700"
                             : "bg-rose-100 text-rose-800"
                         }`}
                       >
@@ -454,25 +456,35 @@ export default function AdminDashboardPage() {
                         </>
                       )}
                       {p.status === "APPROVED" && (
-                        <button
-                          onClick={() => updateProperty(p.id, { featured: !p.featured })}
-                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
-                            p.featured
-                              ? "bg-amber-50 border-amber-300 text-amber-700"
-                              : "border-slate-200 text-slate-500"
-                          }`}
-                          title="Jadikan Pilihan J-Tara"
-                        >
-                          <Star className="w-3.5 h-3.5" />
-                          {p.featured ? "Featured" : "Biasa"}
-                        </button>
+                        <>
+                          <button
+                            onClick={() => updateProperty(p.id, { featured: !p.featured })}
+                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                              p.featured
+                                ? "bg-amber-50 border-amber-300 text-amber-700"
+                                : "border-slate-200 text-slate-500"
+                            }`}
+                            title="Jadikan Pilihan J-Tara"
+                          >
+                            <Star className="w-3.5 h-3.5" />
+                            {p.featured ? "Featured" : "Biasa"}
+                          </button>
+                          <button
+                            onClick={() => updateProperty(p.id, { status: "TAKEDOWN" })}
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                            title="Turunkan iklan sementara"
+                          >
+                            Takedown
+                          </button>
+                        </>
                       )}
-                      {p.status === "REJECTED" && (
+                      {(p.status === "REJECTED" || p.status === "TAKEDOWN") && (
                         <button
                           onClick={() => updateProperty(p.id, { status: "APPROVED" })}
                           className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Setujui Ulang
+                          <CheckCircle2 className="w-3.5 h-3.5" />{" "}
+                          {p.status === "TAKEDOWN" ? "Tayangkan" : "Setujui Ulang"}
                         </button>
                       )}
                     </td>
