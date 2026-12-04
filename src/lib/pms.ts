@@ -52,11 +52,34 @@ export interface PmsPropertySummary {
   jtaraPropertyId: string | null;
 }
 
-function getPmsApiConfig(): { baseUrl: string; secret: string } | null {
+function getPmsApiConfig(): {
+  baseUrl: string;
+  secret: string;
+  basicAuthHeader: string | null;
+} | null {
   const baseUrl = (process.env.PMS_APP_URL || "").trim().replace(/\/+$/, "");
   const secret = (process.env.PMS_API_SECRET || "").trim();
   if (!baseUrl || !secret) return null;
-  return { baseUrl, secret };
+
+  const basicAuth = (process.env.PMS_BASIC_AUTH || "").trim();
+  const basicAuthHeader =
+    basicAuth && basicAuth.includes(":")
+      ? `Basic ${Buffer.from(basicAuth, "utf8").toString("base64")}`
+      : null;
+
+  return { baseUrl, secret, basicAuthHeader };
+}
+
+function buildPmsApiHeaders(
+  api: { secret: string; basicAuthHeader: string | null },
+  extra: Record<string, string> = {}
+): Record<string, string> {
+  return {
+    Accept: "application/json",
+    "X-Jtara-Secret": api.secret,
+    ...(api.basicAuthHeader ? { Authorization: api.basicAuthHeader } : {}),
+    ...extra,
+  };
 }
 
 export interface PmsAuthResult {
@@ -105,11 +128,9 @@ async function authenticateViaPmsApi(
   try {
     const res = await fetch(`${api.baseUrl}/api/jtara/sso-login`, {
       method: "POST",
-      headers: {
+      headers: buildPmsApiHeaders(api, {
         "Content-Type": "application/json",
-        Accept: "application/json",
-        "X-Jtara-Secret": api.secret,
-      },
+      }),
       body: JSON.stringify({
         identifier,
         login: identifier,
@@ -287,10 +308,7 @@ async function getPmsPropertiesViaApi(
     const res = await fetch(
       `${api.baseUrl}/api/jtara/properties?admin_id=${encodeURIComponent(String(pmsAdminId))}`,
       {
-        headers: {
-          Accept: "application/json",
-          "X-Jtara-Secret": api.secret,
-        },
+        headers: buildPmsApiHeaders(api),
         cache: "no-store",
         signal: AbortSignal.timeout(10000),
       }
