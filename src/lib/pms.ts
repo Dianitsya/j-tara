@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { prisma } from "./prisma";
+import { getPmsPrisma, prisma } from "./prisma";
 
 export interface PmsAdminRecord {
   id: number;
@@ -10,6 +10,31 @@ export interface PmsAdminRecord {
   status: string;
   property_id: number | null;
   is_multi_property: boolean | null;
+}
+
+interface RawPmsAdminRow {
+  id: bigint | number;
+  name: string;
+  username: string;
+  email: string;
+  password: string;
+  status: string;
+  property_id: bigint | number | null;
+  is_multi_property: boolean | null;
+}
+
+function mapPmsAdminRow(row: RawPmsAdminRow | undefined): PmsAdminRecord | null {
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    name: row.name,
+    username: row.username,
+    email: row.email.trim().toLowerCase(),
+    password: row.password,
+    status: row.status,
+    property_id: row.property_id != null ? Number(row.property_id) : null,
+    is_multi_property: row.is_multi_property ?? false,
+  };
 }
 
 export interface PmsPropertySummary {
@@ -55,18 +80,8 @@ export async function findPmsAdminByIdentifier(
   if (!normalized) return null;
 
   try {
-    const rows = await prisma.$queryRaw<
-      Array<{
-        id: bigint | number;
-        name: string;
-        username: string;
-        email: string;
-        password: string;
-        status: string;
-        property_id: bigint | number | null;
-        is_multi_property: boolean | null;
-      }>
-    >`
+    const pmsDb = getPmsPrisma();
+    const rows = await pmsDb.$queryRaw<RawPmsAdminRow[]>`
       SELECT id, name, username, email, password, status, property_id, is_multi_property
       FROM public.admins
       WHERE (LOWER(email) = ${normalized} OR LOWER(username) = ${normalized})
@@ -74,19 +89,7 @@ export async function findPmsAdminByIdentifier(
       LIMIT 1
     `;
 
-    const row = rows[0];
-    if (!row) return null;
-
-    return {
-      id: Number(row.id),
-      name: row.name,
-      username: row.username,
-      email: row.email.trim().toLowerCase(),
-      password: row.password,
-      status: row.status,
-      property_id: row.property_id != null ? Number(row.property_id) : null,
-      is_multi_property: row.is_multi_property ?? false,
-    };
+    return mapPmsAdminRow(rows[0]);
   } catch (error) {
     // Jika tabel public.admins tidak ada (misal DB terpisah), fallback gracefully
     console.warn("PMS admin lookup skipped/failed:", error);
@@ -101,18 +104,8 @@ export async function findPmsAdminById(
   pmsAdminId: number
 ): Promise<PmsAdminRecord | null> {
   try {
-    const rows = await prisma.$queryRaw<
-      Array<{
-        id: bigint | number;
-        name: string;
-        username: string;
-        email: string;
-        password: string;
-        status: string;
-        property_id: bigint | number | null;
-        is_multi_property: boolean | null;
-      }>
-    >`
+    const pmsDb = getPmsPrisma();
+    const rows = await pmsDb.$queryRaw<RawPmsAdminRow[]>`
       SELECT id, name, username, email, password, status, property_id, is_multi_property
       FROM public.admins
       WHERE id = ${pmsAdminId}
@@ -120,19 +113,7 @@ export async function findPmsAdminById(
       LIMIT 1
     `;
 
-    const row = rows[0];
-    if (!row) return null;
-
-    return {
-      id: Number(row.id),
-      name: row.name,
-      username: row.username,
-      email: row.email.trim().toLowerCase(),
-      password: row.password,
-      status: row.status,
-      property_id: row.property_id != null ? Number(row.property_id) : null,
-      is_multi_property: row.is_multi_property ?? false,
-    };
+    return mapPmsAdminRow(rows[0]);
   } catch (error) {
     console.warn("PMS admin lookup by ID skipped/failed:", error);
     return null;
@@ -164,7 +145,8 @@ export async function getPmsPropertiesForAdmin(
   pmsAdminId: number
 ): Promise<PmsPropertySummary[]> {
   try {
-    const rows = await prisma.$queryRaw<
+    const pmsDb = getPmsPrisma();
+    const rows = await pmsDb.$queryRaw<
       Array<{
         id: bigint | number;
         name: string;
@@ -203,7 +185,7 @@ export async function getPmsPropertiesForAdmin(
     const propertyIds = rows.map((r) => Number(r.id));
 
     // Ambil foto-foto properti dari public.property_photos
-    const photoRows = await prisma.$queryRaw<
+    const photoRows = await pmsDb.$queryRaw<
       Array<{ property_id: bigint | number; path: string; is_primary: boolean }>
     >`
       SELECT property_id, path, is_primary
