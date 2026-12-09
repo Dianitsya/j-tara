@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { extractCoordsFromMapUrl, parseJsonArray, parseNearbyPlaces, slugify } from "@/lib/utils";
+import { extractCoordsFromMapUrl, isFnbCategory, parseJsonArray, parseNearbyPlaces, slugify } from "@/lib/utils";
 
 export async function GET(request: Request) {
   try {
@@ -157,7 +157,15 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!bookingUrl && !whatsappNumber) {
+    const isFnb = isFnbCategory(category);
+    if (isFnb && !whatsappNumber) {
+      return NextResponse.json(
+        { error: "Nomor WhatsApp wajib diisi untuk kategori Restoran & Kafe" },
+        { status: 400 }
+      );
+    }
+
+    if (!isFnb && !bookingUrl && !whatsappNumber) {
       return NextResponse.json(
         { error: "Isi minimal salah satu: Link Website/PMS atau Nomor WhatsApp" },
         { status: 400 }
@@ -213,12 +221,15 @@ export async function POST(request: Request) {
         mapUrl: trimmedMapUrl,
         nearbyPlaces: JSON.stringify(nearbyList),
         description: String(description || "Properti pilihan terverifikasi di J-Tara.").trim(),
-        priceFrom: Math.max(50000, Number(priceFrom) || 500000),
+        priceFrom: Math.max(
+          isFnbCategory(category) ? 10000 : 50000,
+          Number(priceFrom) || (isFnbCategory(category) ? 50000 : 500000)
+        ),
         photos: JSON.stringify(photoList),
         facilities: JSON.stringify(facilityList),
-        bookingUrl: bookingUrl ? String(bookingUrl).trim() : null,
+        bookingUrl: isFnb ? null : bookingUrl ? String(bookingUrl).trim() : null,
         whatsappNumber: whatsappNumber ? String(whatsappNumber).trim() : null,
-        webhookUrl: webhookUrl ? String(webhookUrl).trim() : null,
+        webhookUrl: isFnb ? null : webhookUrl ? String(webhookUrl).trim() : null,
         status: user.role === "ADMIN" ? "APPROVED" : "PENDING",
       },
     });

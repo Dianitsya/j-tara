@@ -19,6 +19,7 @@ export async function GET() {
           select: {
             id: true,
             name: true,
+            category: true,
             city: true,
             priceFrom: true,
             otaCommissionType: true,

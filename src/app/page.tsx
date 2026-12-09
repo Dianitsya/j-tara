@@ -11,6 +11,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Coffee,
   ExternalLink,
   Home,
   LayoutGrid,
@@ -20,11 +21,18 @@ import {
   Tag,
   Tent,
   TreePalm,
+  UtensilsCrossed,
   X,
   type LucideIcon,
 } from "lucide-react";
 import ReferralModal, { PropertySummary } from "@/components/ReferralModal";
-import { FACILITY_OPTIONS, formatIDR, PROPERTY_CATEGORIES } from "@/lib/utils";
+import {
+  formatIDR,
+  getFacilityOptionsForCategory,
+  getPriceUnitShort,
+  isFnbCategory,
+  PROPERTY_CATEGORIES,
+} from "@/lib/utils";
 
 const PROPERTY_TAB_ICONS: Record<string, LucideIcon> = {
   Semua: LayoutGrid,
@@ -34,6 +42,8 @@ const PROPERTY_TAB_ICONS: Record<string, LucideIcon> = {
   Homestay: BedDouble,
   Glamping: Tent,
   Apartemen: Building,
+  Restoran: UtensilsCrossed,
+  Kafe: Coffee,
 };
 
 interface PropertyItem extends PropertySummary {
@@ -194,8 +204,8 @@ export default function HomePage() {
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={
                       category === "Semua"
-                        ? "Ubud, Lembang, Yogyakarta, nama properti..."
-                        : `Cari destinasi atau nama ${category.toLowerCase()}...`
+                        ? "Ubud, Lembang, Bandung, nama penginapan, resto atau kafe..."
+                        : `Cari area atau nama ${category.toLowerCase()}...`
                     }
                     className="w-full text-sm text-slate-900 bg-transparent placeholder:text-slate-400 focus:outline-none"
                   />
@@ -241,7 +251,7 @@ export default function HomePage() {
                       )}
                     </div>
                     <div className="grid grid-cols-1 gap-1 max-h-56 overflow-y-auto pr-1">
-                      {FACILITY_OPTIONS.map((fac) => {
+                      {getFacilityOptionsForCategory(category).map((fac) => {
                         const checked = selectedFacilities.includes(fac);
                         return (
                           <button
@@ -415,7 +425,9 @@ export default function HomePage() {
                   </div>
                   <div className="absolute bottom-3.5 right-3.5 px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-sm shadow text-xs font-extrabold text-[#1D63B8]">
                     Mulai {formatIDR(prop.priceFrom)}
-                    <span className="font-normal text-slate-500">/mlm</span>
+                    <span className="font-normal text-slate-500">
+                      {getPriceUnitShort(prop.category)}
+                    </span>
                   </div>
                 </Link>
 
@@ -458,7 +470,7 @@ export default function HomePage() {
                       onClick={() => setSelectedProperty(prop)}
                       className="flex-1 py-2.5 px-4 rounded-2xl bg-[#1D63B8] hover:bg-[#16509A] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                     >
-                      Pesan Sekarang
+                      {isFnbCategory(prop.category) ? "Reservasi Meja" : "Pesan Sekarang"}
                       <ExternalLink className="w-3.5 h-3.5" />
                     </button>
                     <Link

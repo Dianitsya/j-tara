@@ -34,6 +34,9 @@ import {
   buildGoogleMapsEmbedUrl,
   buildGoogleMapsOpenUrl,
   formatIDR,
+  getPriceLabel,
+  getPriceUnitLong,
+  isFnbCategory,
   NearbyPlace,
 } from "@/lib/utils";
 
@@ -122,6 +125,8 @@ export default function PropertyDetailPage() {
     );
   }
 
+  const isFnb = isFnbCategory(property.category);
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Link
@@ -189,7 +194,7 @@ export default function PropertyDetailPage() {
 
             <div className="border-t border-slate-100 pt-5">
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Tentang Properti
+                {isFnb ? "Tentang Tempat & Konsep" : "Tentang Properti"}
               </h2>
               <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-line">
                 {property.description}
@@ -198,7 +203,7 @@ export default function PropertyDetailPage() {
 
             <div className="border-t border-slate-100 pt-5">
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
-                Fasilitas Properti
+                {isFnb ? "Fasilitas & Suasana" : "Fasilitas Properti"}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {property.facilities.map((fac) => (
@@ -316,23 +321,36 @@ export default function PropertyDetailPage() {
           <div className="sticky top-24 bg-white rounded-2xl border border-slate-200 shadow-lg p-6 space-y-5">
             <div>
               <span className="text-xs font-semibold text-slate-500">
-                Estimasi Harga Mulai Dari
+                {getPriceLabel(property.category)}
               </span>
               <div className="text-3xl font-extrabold text-[#1D63B8] mt-0.5">
                 {formatIDR(property.priceFrom)}
-                <span className="text-sm font-normal text-slate-500"> / malam</span>
+                <span className="text-sm font-normal text-slate-500">
+                  {" "}
+                  {getPriceUnitLong(property.category)}
+                </span>
               </div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#EDF4FC] border border-blue-200/80 space-y-2 text-xs text-[#0F2A47]">
               <div className="flex items-center gap-2 font-bold">
                 <Tag className="w-4 h-4 text-[#1D63B8]" />
-                Sistem Kode Referral J-Tara
+                {isFnb ? "Kode Reservasi & Promo J-Tara" : "Sistem Kode Referral J-Tara"}
               </div>
               <p className="text-[#1D63B8]/90 leading-relaxed">
-                Klik tombol di bawah untuk mendapatkan{" "}
-                <strong>Kode Referral J-Tara</strong> dan langsung terhubung ke PMS /
-                WhatsApp resmi properti ini.
+                {isFnb ? (
+                  <>
+                    Klik tombol di bawah untuk mendapatkan{" "}
+                    <strong>Kode Referral J-Tara</strong> untuk reservasi meja
+                    atau ditunjukkan saat tiba di lokasi.
+                  </>
+                ) : (
+                  <>
+                    Klik tombol di bawah untuk mendapatkan{" "}
+                    <strong>Kode Referral J-Tara</strong> dan langsung terhubung ke
+                    PMS / WhatsApp resmi properti ini.
+                  </>
+                )}
               </p>
             </div>
 
@@ -346,14 +364,15 @@ export default function PropertyDetailPage() {
               <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
                 <span>Kanal Tersedia:</span>
                 <div className="flex items-center gap-2 font-semibold text-slate-800">
-                  {property.bookingUrl && (
+                  {!isFnb && property.bookingUrl && (
                     <span className="inline-flex items-center gap-1 text-[#1D63B8]">
                       <Globe className="w-3.5 h-3.5" /> Website/PMS
                     </span>
                   )}
                   {property.whatsappNumber && (
                     <span className="inline-flex items-center gap-1 text-emerald-700">
-                      <MessageCircle className="w-3.5 h-3.5" /> WA
+                      <MessageCircle className="w-3.5 h-3.5" />{" "}
+                      {isFnb ? "WhatsApp Reservasi" : "WA"}
                     </span>
                   )}
                 </div>
@@ -377,7 +396,9 @@ export default function PropertyDetailPage() {
             >
               {property.status && property.status !== "APPROVED"
                 ? "Iklan Sedang Tidak Aktif"
-                : "Pesan / Hubungi Properti"}
+                : isFnb
+                  ? "Reservasi Meja / Hubungi"
+                  : "Pesan / Hubungi Properti"}
               {(!property.status || property.status === "APPROVED") && (
                 <ExternalLink className="w-4 h-4" />
               )}

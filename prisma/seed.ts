@@ -48,9 +48,99 @@ async function main() {
     },
   });
 
+  // Ensure sample Restoran & Kafe demo listings exist (idempotent)
+  await prisma.property.upsert({
+    where: { slug: "kopi-tara-roastery-bandung" },
+    update: {},
+    create: {
+      ownerId: partner2.id,
+      slug: "kopi-tara-roastery-bandung",
+      name: "Kopi Tara Roastery & Space",
+      category: "Kafe",
+      city: "Dago, Bandung",
+      address: "Jl. Ir. H. Juanda No. 142, Dago, Coblong, Bandung",
+      latitude: -6.8832,
+      longitude: 107.6145,
+      nearbyPlaces: JSON.stringify([
+        { name: "Taman Hutan Raya Ir. H. Djuanda", category: "Pantai / Alam", distance: "7 menit" },
+        { name: "ITB Kampus Ganesha", category: "Kampus / Bisnis", distance: "6 menit" },
+        { name: "Simpang Dago", category: "Transportasi", distance: "4 menit" },
+      ]),
+      description:
+        "Kafe artisan dengan area garden rindang dan indoor AC yang nyaman untuk WFC maupun nongkrong sore. Menyajikan specialty single-origin Nusantara, pastry panggang harian, serta ruang meeting privat untuk tim kecil.\n\nJam Operasional: Setiap hari 07.30 – 22.30 WIB.",
+      priceFrom: 45000,
+      photos: JSON.stringify([
+        "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80",
+      ]),
+      facilities: JSON.stringify([
+        "WiFi Kencang / WFC",
+        "Colokan Listrik",
+        "Area Indoor AC",
+        "Area Outdoor / Garden",
+        "Musholla",
+        "Halal",
+        "Parkir Luas",
+        "Reservasi Meja",
+      ]),
+      whatsappNumber: "6281398765432",
+      otaCommissionType: "FLAT",
+      otaCommissionRate: 15000,
+      status: "APPROVED",
+      featured: true,
+    },
+  });
+
+  await prisma.property.upsert({
+    where: { slug: "senja-bistro-nusantara-ubud" },
+    update: {
+      bookingUrl: null,
+    },
+    create: {
+      ownerId: partner1.id,
+      slug: "senja-bistro-nusantara-ubud",
+      name: "Senja Bistro & Garden Ubud",
+      category: "Restoran",
+      city: "Ubud, Bali",
+      address: "Jl. Monkey Forest No. 45, Ubud, Gianyar, Bali",
+      latitude: -8.5137,
+      longitude: 115.2611,
+      nearbyPlaces: JSON.stringify([
+        { name: "Sacred Monkey Forest", category: "Wisata", distance: "3 menit" },
+        { name: "Ubud Art Market", category: "Belanja", distance: "5 menit" },
+        { name: "Villa Amara Sanctuary Ubud", category: "Wisata", distance: "9 menit" },
+      ]),
+      description:
+        "Restoran modern Nusantara dengan pemandangan taman tropis dan live acoustic setiap akhir pekan. Tersedia VIP Private Room untuk makan malam keluarga, gathering perusahaan, hingga paket dinner romantis.\n\nJam Operasional: Setiap hari 11.00 – 23.00 WITA.",
+      priceFrom: 125000,
+      photos: JSON.stringify([
+        "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=80",
+      ]),
+      facilities: JSON.stringify([
+        "Area Indoor AC",
+        "Area Outdoor / Garden",
+        "VIP / Private Room",
+        "Live Music",
+        "Vegetarian Friendly",
+        "Parkir Luas",
+        "Cocok untuk Acara / Meeting",
+        "Reservasi Meja",
+      ]),
+      bookingUrl: null,
+      whatsappNumber: "6281234567890",
+      otaCommissionType: "PERCENTAGE",
+      otaCommissionRate: 10,
+      status: "APPROVED",
+      featured: false,
+    },
+  });
+
   const existingProps = await prisma.property.count();
-  if (existingProps > 0) {
-    console.log("Database already seeded. Skipping duplicate entries.");
+  if (existingProps > 2) {
+    console.log("Database already seeded. Sample Resto & Kafe ensured.");
     return;
   }
 

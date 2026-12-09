@@ -29,8 +29,10 @@ import {
 } from "lucide-react";
 import {
   extractCoordsFromMapUrl,
-  FACILITY_OPTIONS,
   formatIDR,
+  getFacilityOptionsForCategory,
+  getPriceUnitShort,
+  isFnbCategory,
   NEARBY_CATEGORIES,
   NearbyPlace,
   PROPERTY_CATEGORIES,
@@ -115,6 +117,7 @@ interface ReferralRow {
   property: {
     id: string;
     name: string;
+    category?: string;
     city: string;
     priceFrom: number;
     otaCommissionType: string;
@@ -434,9 +437,9 @@ export default function PartnerPortalPage() {
           priceFrom: Number(priceFrom) || 500000,
           photos,
           facilities,
-          bookingUrl,
+          bookingUrl: isFnbCategory(category) ? null : bookingUrl,
           whatsappNumber,
-          webhookUrl,
+          webhookUrl: isFnbCategory(category) ? null : webhookUrl,
         }),
       });
       const data = await res.json();
@@ -887,7 +890,20 @@ export default function PartnerPortalPage() {
                     </label>
                     <select
                       value={category}
-                      onChange={(e) => setCategory(e.target.value)}
+                      onChange={(e) => {
+                        const nextCat = e.target.value;
+                        const wasFnb = isFnbCategory(category);
+                        const willBeFnb = isFnbCategory(nextCat);
+                        setCategory(nextCat);
+                        if (!editingId && wasFnb !== willBeFnb) {
+                          setPriceFrom(willBeFnb ? "50000" : "1000000");
+                          setFacilities(
+                            willBeFnb
+                              ? ["WiFi Kencang / WFC", "Area Indoor AC", "Parkir Luas"]
+                              : ["WiFi Gratis", "AC", "Parkir Luas"]
+                          );
+                        }
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D63B8]"
                     >
                       {PROPERTY_CATEGORIES.map((c) => (
@@ -899,11 +915,13 @@ export default function PartnerPortalPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Harga Mulai / Malam (Rp)
+                      {isFnbCategory(category)
+                        ? "Rata-rata Harga / Orang (Rp)"
+                        : "Harga Mulai / Malam (Rp)"}
                     </label>
                     <input
                       type="number"
-                      min={50000}
+                      min={isFnbCategory(category) ? 10000 : 50000}
                       value={priceFrom}
                       onChange={(e) => setPriceFrom(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D63B8]"
@@ -946,7 +964,11 @@ export default function PartnerPortalPage() {
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Ceritakan keunggulan lokasi, suasana, dan pengalaman menginap..."
+                  placeholder={
+                    isFnbCategory(category)
+                      ? "Ceritakan konsep tempat, menu andalan, suasana, dan jam operasional..."
+                      : "Ceritakan keunggulan lokasi, suasana, dan pengalaman menginap..."
+                  }
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D63B8]"
                 />
               </div>
@@ -1019,7 +1041,7 @@ export default function PartnerPortalPage() {
                   Fasilitas Properti
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {FACILITY_OPTIONS.map((fac) => {
+                  {getFacilityOptionsForCategory(category).map((fac) => {
                     const active = facilities.includes(fac);
                     return (
                       <button
@@ -1221,46 +1243,69 @@ export default function PartnerPortalPage() {
               {/* Redirect & PMS Integration */}
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#1D63B8]">
-                  Tujuan Redirect Referral &amp; Integrasi PMS
+                  {isFnbCategory(category)
+                    ? "Kontak Reservasi Resto & Kafe (Khusus WhatsApp)"
+                    : "Tujuan Redirect Referral & Integrasi PMS"}
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      URL Website / PMS Booking
-                    </label>
-                    <input
-                      type="url"
-                      value={bookingUrl}
-                      onChange={(e) => setBookingUrl(e.target.value)}
-                      placeholder="https://pms-anda.com/book/villa-x"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                    />
+                {isFnbCategory(category) ? (
+                  <div className="space-y-2">
+                    <div className="max-w-md">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Nomor WhatsApp Resmi Resto / Kafe *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={whatsappNumber}
+                        onChange={(e) => setWhatsappNumber(e.target.value)}
+                        placeholder="6281234567890"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Khusus kategori Restoran &amp; Kafe, tamu J-Tara langsung diarahkan ke WhatsApp resmi ini dengan kode referral &amp; detail reservasi meja tanpa perlu website PMS.
+                    </p>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Nomor WhatsApp Properti
-                    </label>
-                    <input
-                      type="text"
-                      value={whatsappNumber}
-                      onChange={(e) => setWhatsappNumber(e.target.value)}
-                      placeholder="6281234567890"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                    />
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        URL Website / PMS Booking
+                      </label>
+                      <input
+                        type="url"
+                        value={bookingUrl}
+                        onChange={(e) => setBookingUrl(e.target.value)}
+                        placeholder="https://pms-anda.com/book/villa-x"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Nomor WhatsApp Properti
+                      </label>
+                      <input
+                        type="text"
+                        value={whatsappNumber}
+                        onChange={(e) => setWhatsappNumber(e.target.value)}
+                        placeholder="6281234567890"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Webhook URL PMS (Opsional)
+                      </label>
+                      <input
+                        type="url"
+                        value={webhookUrl}
+                        onChange={(e) => setWebhookUrl(e.target.value)}
+                        placeholder="https://pms-anda.com/api/jtara-hook"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Webhook URL PMS (Opsional)
-                    </label>
-                    <input
-                      type="url"
-                      value={webhookUrl}
-                      onChange={(e) => setWebhookUrl(e.target.value)}
-                      placeholder="https://pms-anda.com/api/jtara-hook"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                    />
-                  </div>
-                </div>
+                )}
               </div>
 
               {formMsg && (
@@ -1360,7 +1405,7 @@ export default function PartnerPortalPage() {
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
                       <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
-                        Mulai {formatIDR(prop.priceFrom)}
+                        Mulai {formatIDR(prop.priceFrom)}{getPriceUnitShort(prop.category)}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold">
                         Komisi OTA:{" "}
@@ -1455,7 +1500,9 @@ export default function PartnerPortalPage() {
                         <div className="text-slate-500">
                           Tamu: {ref.guestName || "Tamu J-Tara"}{" "}
                           {ref.checkInDate
-                            ? `• Check-in ${ref.checkInDate} (${ref.nights} mlm)`
+                            ? isFnbCategory(ref.property.category)
+                              ? `• Kunjungan ${ref.checkInDate} (${ref.nights} org)`
+                              : `• Check-in ${ref.checkInDate} (${ref.nights} mlm)`
                             : ""}
                         </div>
                       </td>

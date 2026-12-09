@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   Copy,
@@ -11,11 +11,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { formatIDR } from "@/lib/utils";
+import { isFnbCategory } from "@/lib/utils";
 
 export interface PropertySummary {
   id: string;
   name: string;
+  category?: string;
   city: string;
   priceFrom: number;
   bookingUrl?: string | null;
@@ -46,17 +47,32 @@ interface TrackResult {
 }
 
 export default function ReferralModal({ property, onClose }: ReferralModalProps) {
+  const isFnb = isFnbCategory(property?.category);
   const [channel, setChannel] = useState<"WEBSITE_PMS" | "WHATSAPP">(
     property?.bookingUrl ? "WEBSITE_PMS" : "WHATSAPP"
   );
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [checkInDate, setCheckInDate] = useState("");
+  const [visitTime, setVisitTime] = useState("19:00");
   const [nights, setNights] = useState(1);
+  const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<TrackResult | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!property) return;
+    const fnb = isFnbCategory(property.category);
+    setChannel(fnb ? "WHATSAPP" : property.bookingUrl ? "WEBSITE_PMS" : "WHATSAPP");
+    setNights(fnb ? 2 : 1);
+    setVisitTime("19:00");
+    setNotes("");
+    setError("");
+    setResult(null);
+    setCopied(false);
+  }, [property]);
 
   if (!property) return null;
 
@@ -74,7 +90,9 @@ export default function ReferralModal({ property, onClose }: ReferralModalProps)
           guestName: guestName || undefined,
           guestPhone: guestPhone || undefined,
           checkInDate: checkInDate || undefined,
+          visitTime: isFnb ? visitTime || undefined : undefined,
           nights,
+          notes: isFnb && notes.trim() ? notes.trim() : undefined,
         }),
       });
       const data = await res.json();
@@ -121,57 +139,82 @@ export default function ReferralModal({ property, onClose }: ReferralModalProps)
               <div className="p-3.5 rounded-xl bg-[#EDF4FC] border border-blue-200/70 text-xs text-[#0F2A47] flex gap-2.5">
                 <Sparkles className="w-4 h-4 text-[#1D63B8] shrink-0 mt-0.5" />
                 <p>
-                  J-Tara akan membuat <strong>Kode Referral unik</strong> secara otomatis
-                  sebelum mengarahkan Anda ke properti, agar reservasi Anda terverifikasi
-                  sebagai tamu dari J-Tara.
+                  {isFnb ? (
+                    <>
+                      J-Tara akan membuat <strong>Kode Referral / Reservasi</strong>{" "}
+                      unik sebelum mengarahkan Anda ke{" "}
+                      <strong>{property.name}</strong>, agar kunjungan/reservasi
+                      meja Anda tercatat dari J-Tara.
+                    </>
+                  ) : (
+                    <>
+                      J-Tara akan membuat <strong>Kode Referral unik</strong> secara
+                      otomatis sebelum mengarahkan Anda ke properti, agar reservasi
+                      Anda terverifikasi sebagai tamu dari J-Tara.
+                    </>
+                  )}
                 </p>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-2">
-                  Pilih Tujuan Kontak / Reservasi
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  {property.bookingUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setChannel("WEBSITE_PMS")}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        channel === "WEBSITE_PMS"
-                          ? "border-[#1D63B8] bg-[#EDF4FC] ring-2 ring-[#1D63B8]/20"
-                          : "border-slate-200 hover:border-slate-300"
-                      }`}
-                    >
-                      <Globe className="w-5 h-5 text-[#1D63B8] mb-1" />
-                      <div className="text-sm font-bold text-slate-900">
-                        Website / PMS
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Redirect otomatis dengan ?ref=JTARA
-                      </div>
-                    </button>
-                  )}
-                  {property.whatsappNumber && (
-                    <button
-                      type="button"
-                      onClick={() => setChannel("WHATSAPP")}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        channel === "WHATSAPP"
-                          ? "border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-600/20"
-                          : "border-slate-200 hover:border-slate-300"
-                      }`}
-                    >
-                      <MessageCircle className="w-5 h-5 text-emerald-600 mb-1" />
-                      <div className="text-sm font-bold text-slate-900">
-                        WhatsApp Properti
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Chat otomatis berisi kode referral
-                      </div>
-                    </button>
-                  )}
+              {isFnb ? (
+                <div className="p-3 rounded-xl border border-emerald-600 bg-emerald-50/70 flex items-center gap-3">
+                  <MessageCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">
+                      Reservasi via WhatsApp Resmi
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      Chat WhatsApp otomatis berisi kode referral, tanggal/jam kunjungan &amp; jumlah tamu.
+                    </div>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-2">
+                    Pilih Tujuan Kontak / Reservasi
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    {property.bookingUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setChannel("WEBSITE_PMS")}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          channel === "WEBSITE_PMS"
+                            ? "border-[#1D63B8] bg-[#EDF4FC] ring-2 ring-[#1D63B8]/20"
+                            : "border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
+                        <Globe className="w-5 h-5 text-[#1D63B8] mb-1" />
+                        <div className="text-sm font-bold text-slate-900">
+                          Website / PMS
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Redirect otomatis dengan ?ref=JTARA
+                        </div>
+                      </button>
+                    )}
+                    {property.whatsappNumber && (
+                      <button
+                        type="button"
+                        onClick={() => setChannel("WHATSAPP")}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          channel === "WHATSAPP"
+                            ? "border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-600/20"
+                            : "border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
+                        <MessageCircle className="w-5 h-5 text-emerald-600 mb-1" />
+                        <div className="text-sm font-bold text-slate-900">
+                          WhatsApp Properti
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Chat otomatis berisi kode referral
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -200,32 +243,90 @@ export default function ReferralModal({ property, onClose }: ReferralModalProps)
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Rencana Check-in
-                  </label>
-                  <input
-                    type="date"
-                    value={checkInDate}
-                    onChange={(e) => setCheckInDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  />
+              {isFnb ? (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Tanggal Kunjungan
+                      </label>
+                      <input
+                        type="date"
+                        value={checkInDate}
+                        onChange={(e) => setCheckInDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Jam Kunjungan
+                      </label>
+                      <input
+                        type="time"
+                        value={visitTime}
+                        onChange={(e) => setVisitTime(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Jumlah Orang (Pax)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={nights}
+                        onChange={(e) =>
+                          setNights(Math.max(1, Number(e.target.value)))
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Catatan Reservasi (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="cth: Area outdoor, butuh colokan WFC, acara ulang tahun"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Rencana Check-in
+                    </label>
+                    <input
+                      type="date"
+                      value={checkInDate}
+                      onChange={(e) => setCheckInDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Durasi (Malam)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={nights}
+                      onChange={(e) =>
+                        setNights(Math.max(1, Number(e.target.value)))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Durasi (Malam)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={nights}
-                    onChange={(e) => setNights(Math.max(1, Number(e.target.value)))}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
-              </div>
+              )}
 
               {error && (
                 <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
@@ -240,7 +341,9 @@ export default function ReferralModal({ property, onClose }: ReferralModalProps)
               >
                 {loading
                   ? "Membuat Kode Referral & Mengirim Notifikasi..."
-                  : "Dapatkan Kode Referral & Lanjut ke Properti"}
+                  : isFnb
+                    ? "Dapatkan Kode Reservasi & Lanjut"
+                    : "Dapatkan Kode Referral & Lanjut ke Properti"}
               </button>
             </form>
           ) : (
@@ -262,8 +365,9 @@ export default function ReferralModal({ property, onClose }: ReferralModalProps)
                   </button>
                 </div>
                 <p className="text-xs text-slate-600 mt-2">
-                  Pihak <strong>{property.name}</strong> telah menerima info rencana
-                  reservasi Anda.
+                  Pihak <strong>{property.name}</strong> telah menerima info{" "}
+                  {isFnb ? "rencana kunjungan / reservasi" : "rencana reservasi"}{" "}
+                  Anda.
                 </p>
               </div>
 
@@ -290,8 +394,12 @@ export default function ReferralModal({ property, onClose }: ReferralModalProps)
                 >
                   Lanjut ke{" "}
                   {result.referral.channel === "WEBSITE_PMS"
-                    ? "Website Properti"
-                    : "WhatsApp Properti"}
+                    ? isFnb
+                      ? "Website / Menu"
+                      : "Website Properti"
+                    : isFnb
+                      ? "WhatsApp Resto / Kafe"
+                      : "WhatsApp Properti"}
                   <ExternalLink className="w-4 h-4" />
                 </a>
                 <button

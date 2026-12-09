@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { extractCoordsFromMapUrl, parseJsonArray, parseNearbyPlaces } from "@/lib/utils";
+import { extractCoordsFromMapUrl, isFnbCategory, parseJsonArray, parseNearbyPlaces } from "@/lib/utils";
 
 export async function GET(
   _request: Request,
@@ -109,12 +109,38 @@ export async function PATCH(
       );
     }
     if (body.description !== undefined) data.description = String(body.description).trim();
-    if (body.priceFrom !== undefined) data.priceFrom = Math.max(50000, Number(body.priceFrom) || 500000);
+    if (body.priceFrom !== undefined) {
+      const targetCat = body.category !== undefined ? String(body.category) : existing.category;
+      const isFnb = isFnbCategory(targetCat);
+      data.priceFrom = Math.max(
+        isFnb ? 10000 : 50000,
+        Number(body.priceFrom) || (isFnb ? 50000 : 500000)
+      );
+    }
     if (Array.isArray(body.photos)) data.photos = JSON.stringify(body.photos.filter(Boolean));
     if (Array.isArray(body.facilities)) data.facilities = JSON.stringify(body.facilities.filter(Boolean));
-    if (body.bookingUrl !== undefined) data.bookingUrl = body.bookingUrl ? String(body.bookingUrl).trim() : null;
+    const targetCategory = body.category !== undefined ? String(body.category) : existing.category;
+    const isFnbTarget = isFnbCategory(targetCategory);
+
+    if (body.bookingUrl !== undefined) {
+      data.bookingUrl = isFnbTarget ? null : body.bookingUrl ? String(body.bookingUrl).trim() : null;
+    } else if (isFnbTarget && existing.bookingUrl) {
+      data.bookingUrl = null;
+    }
     if (body.whatsappNumber !== undefined) data.whatsappNumber = body.whatsappNumber ? String(body.whatsappNumber).trim() : null;
-    if (body.webhookUrl !== undefined) data.webhookUrl = body.webhookUrl ? String(body.webhookUrl).trim() : null;
+    if (body.webhookUrl !== undefined) {
+      data.webhookUrl = isFnbTarget ? null : body.webhookUrl ? String(body.webhookUrl).trim() : null;
+    } else if (isFnbTarget && existing.webhookUrl) {
+      data.webhookUrl = null;
+    }
+
+    const nextWhatsapp = data.whatsappNumber !== undefined ? data.whatsappNumber : existing.whatsappNumber;
+    if (isFnbTarget && !nextWhatsapp) {
+      return NextResponse.json(
+        { error: "Nomor WhatsApp wajib diisi untuk kategori Restoran & Kafe" },
+        { status: 400 }
+      );
+    }
 
     // Owner-allowed status transitions: Takedown & Tayangkan Kembali
     const partnerTakedown =

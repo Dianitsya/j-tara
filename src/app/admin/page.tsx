@@ -16,7 +16,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import { formatIDR } from "@/lib/utils";
+import { formatIDR, getPriceUnitShort } from "@/lib/utils";
 
 interface AuthUser {
   id: string;
@@ -404,7 +404,7 @@ export default function AdminDashboardPage() {
                     <td className="px-4 py-3.5">
                       <div className="font-bold text-slate-900">{p.name}</div>
                       <div className="text-slate-500">
-                        {p.category} • {p.city} • Mulai {formatIDR(p.priceFrom)}
+                        {p.category} • {p.city} • Mulai {formatIDR(p.priceFrom)}{getPriceUnitShort(p.category)}
                       </div>
                     </td>
                     <td className="px-4 py-3.5">

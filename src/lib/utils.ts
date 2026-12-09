@@ -57,16 +57,43 @@ export function calculateCommission(
   return Math.round((bookingAmount * commissionRate) / 100);
 }
 
+export const FNB_CATEGORIES = ["Restoran", "Kafe"] as const;
+
+export function isFnbCategory(category?: string | null): boolean {
+  if (!category) return false;
+  const normalized = category.trim().toLowerCase();
+  return normalized === "restoran" || normalized === "kafe";
+}
+
+export function getPriceUnitShort(category?: string | null): string {
+  return isFnbCategory(category) ? "/org" : "/mlm";
+}
+
+export function getPriceUnitLong(category?: string | null): string {
+  return isFnbCategory(category) ? "/ orang" : "/ malam";
+}
+
+export function getPriceLabel(category?: string | null): string {
+  return isFnbCategory(category)
+    ? "Estimasi Rata-rata / Orang"
+    : "Estimasi Harga Mulai Dari";
+}
+
 export function buildReferralTargetUrl(params: {
   channel: "WEBSITE_PMS" | "WHATSAPP";
   bookingUrl?: string | null;
   whatsappNumber?: string | null;
   propertyName: string;
+  category?: string | null;
   referralCode: string;
   guestName?: string | null;
   checkInDate?: string | null;
+  visitTime?: string | null;
   nights?: number;
+  notes?: string | null;
 }): string {
+  const isFnb = isFnbCategory(params.category);
+
   if (params.channel === "WEBSITE_PMS" && params.bookingUrl) {
     try {
       const url = new URL(
@@ -78,7 +105,13 @@ export function buildReferralTargetUrl(params: {
       url.searchParams.set("utm_source", "j-tara");
       url.searchParams.set("utm_medium", "ota_referral");
       if (params.checkInDate) {
-        url.searchParams.set("checkin", params.checkInDate);
+        url.searchParams.set(isFnb ? "date" : "checkin", params.checkInDate);
+      }
+      if (isFnb && params.visitTime) {
+        url.searchParams.set("time", params.visitTime);
+      }
+      if (isFnb && params.nights) {
+        url.searchParams.set("pax", String(params.nights));
       }
       return url.toString();
     } catch {
@@ -90,6 +123,27 @@ export function buildReferralTargetUrl(params: {
   const cleanPhone = (params.whatsappNumber || "6281234567890")
     .replace(/[^0-9]/g, "")
     .replace(/^0/, "62");
+
+  if (isFnb) {
+    const lines = [
+      `Halo ${params.propertyName}, saya ingin reservasi meja / berkunjung setelah melihat di *J-Tara*!`,
+      ``,
+      `Kode Referral J-Tara: *${params.referralCode}*`,
+    ];
+    if (params.guestName) lines.push(`Nama Tamu: ${params.guestName}`);
+    if (params.checkInDate || params.visitTime) {
+      const waktu = [params.checkInDate, params.visitTime ? `Pukul ${params.visitTime}` : ""]
+        .filter(Boolean)
+        .join(" ");
+      lines.push(`Rencana Kunjungan: ${waktu}`);
+    }
+    lines.push(`Jumlah Tamu: ${params.nights || 2} orang`);
+    if (params.notes) lines.push(`Catatan: ${params.notes}`);
+    lines.push(``, `Mohon konfirmasi ketersediaan meja/tempatnya. Terima kasih!`);
+
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(lines.join("\n"))}`;
+  }
+
   const lines = [
     `Halo ${params.propertyName}, saya tertarik memesan properti Anda yang saya temukan di *J-Tara*!`,
     ``,
@@ -121,6 +175,30 @@ export const FACILITY_OPTIONS = [
   "BBQ Area",
 ];
 
+export const FNB_FACILITY_OPTIONS = [
+  "WiFi Kencang / WFC",
+  "Colokan Listrik",
+  "Area Indoor AC",
+  "Area Outdoor / Garden",
+  "VIP / Private Room",
+  "Live Music",
+  "Musholla",
+  "Halal",
+  "Parkir Luas",
+  "Cocok untuk Acara / Meeting",
+  "Vegetarian Friendly",
+  "Area Merokok",
+  "Takeaway / Delivery",
+  "Reservasi Meja",
+];
+
+export function getFacilityOptionsForCategory(category?: string | null): string[] {
+  if (!category || category === "Semua") {
+    return Array.from(new Set([...FACILITY_OPTIONS, ...FNB_FACILITY_OPTIONS]));
+  }
+  return isFnbCategory(category) ? FNB_FACILITY_OPTIONS : FACILITY_OPTIONS;
+}
+
 export const PROPERTY_CATEGORIES = [
   "Villa",
   "Hotel",
@@ -128,6 +206,8 @@ export const PROPERTY_CATEGORIES = [
   "Homestay",
   "Glamping",
   "Apartemen",
+  "Restoran",
+  "Kafe",
 ];
 
 export interface NearbyPlace {

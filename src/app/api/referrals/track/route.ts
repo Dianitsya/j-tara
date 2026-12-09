@@ -5,6 +5,7 @@ import {
   calculateCommission,
   formatIDR,
   generateReferralCode,
+  isFnbCategory,
 } from "@/lib/utils";
 import { sendNewReferralEmail } from "@/lib/mailer";
 
@@ -18,7 +19,9 @@ export async function POST(request: Request) {
       guestPhone,
       guestEmail,
       checkInDate,
+      visitTime,
       nights,
+      notes,
     } = body;
 
     if (!propertyId) {
@@ -34,33 +37,48 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Properti tidak ditemukan" }, { status: 404 });
     }
 
-    const resolvedChannel: "WEBSITE_PMS" | "WHATSAPP" =
-      channel === "WEBSITE_PMS" && property.bookingUrl
-        ? "WEBSITE_PMS"
-        : channel === "WHATSAPP" && property.whatsappNumber
-        ? "WHATSAPP"
-        : property.bookingUrl
-        ? "WEBSITE_PMS"
-        : "WHATSAPP";
+    const isFnb = isFnbCategory(property.category);
+    const resolvedChannel: "WEBSITE_PMS" | "WHATSAPP" = isFnb
+      ? "WHATSAPP"
+      : channel === "WEBSITE_PMS" && property.bookingUrl
+      ? "WEBSITE_PMS"
+      : channel === "WHATSAPP" && property.whatsappNumber
+      ? "WHATSAPP"
+      : property.bookingUrl
+      ? "WEBSITE_PMS"
+      : "WHATSAPP";
 
     const referralCode = generateReferralCode();
-    const nightsCount = Math.max(1, Number(nights) || 1);
+    const nightsCount = Math.max(1, Number(nights) || (isFnb ? 2 : 1));
     const estimatedBooking = property.priceFrom * nightsCount;
     const estimatedCommission = calculateCommission(
       estimatedBooking,
       property.otaCommissionType,
       property.otaCommissionRate
     );
+    const formattedSchedule = isFnb
+      ? [
+          checkInDate ? String(checkInDate).trim() : "",
+          visitTime ? String(visitTime).trim() : "",
+        ]
+          .filter(Boolean)
+          .join(" ") || null
+      : checkInDate
+      ? String(checkInDate).trim()
+      : null;
 
     const targetUrl = buildReferralTargetUrl({
       channel: resolvedChannel,
       bookingUrl: property.bookingUrl,
       whatsappNumber: property.whatsappNumber,
       propertyName: property.name,
+      category: property.category,
       referralCode,
       guestName: guestName ? String(guestName).trim() : null,
       checkInDate: checkInDate ? String(checkInDate).trim() : null,
+      visitTime: visitTime ? String(visitTime).trim() : null,
       nights: nightsCount,
+      notes: notes ? String(notes).trim() : null,
     });
 
     // Optional real-time webhook push to the property's PMS
@@ -120,7 +138,7 @@ export async function POST(request: Request) {
         guestName: guestName ? String(guestName).trim() : "Tamu J-Tara",
         guestPhone: guestPhone ? String(guestPhone).trim() : null,
         guestEmail: guestEmail ? String(guestEmail).trim() : null,
-        checkInDate: checkInDate ? String(checkInDate).trim() : null,
+        checkInDate: formattedSchedule,
         nights: nightsCount,
         channel: resolvedChannel,
         targetUrl,
@@ -128,6 +146,7 @@ export async function POST(request: Request) {
         estimatedCommission,
         webhookDelivered,
         webhookStatus,
+        notes: notes ? String(notes).trim() : null,
       },
     });
 
